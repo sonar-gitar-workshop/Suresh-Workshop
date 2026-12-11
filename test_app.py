@@ -21,6 +21,32 @@ def test_create_order(client):
     assert response.json["total_cents"] == 5000
 
 
+def test_stale_client_price_returns_409(client):
+    response = client.post(
+        "/orders",
+        json={"items": [{"sku": "WIDGET-A", "quantity": 2, "unit_price_cents": 1}]},
+    )
+
+    assert response.status_code == 409
+    assert response.json == {
+        "error": "Price changed",
+        "sku": "WIDGET-A",
+        "price_cents": 2500,
+    }
+    assert ORDERS == {}
+
+
+def test_matching_client_price_uses_catalog_price(client):
+    response = client.post(
+        "/orders",
+        json={"items": [{"sku": "WIDGET-A", "quantity": 2, "unit_price_cents": 2500}]},
+    )
+
+    assert response.status_code == 201
+    assert response.json["items"][0]["unit_price_cents"] == 2500
+    assert response.json["total_cents"] == 5000
+
+
 def test_get_order(client):
     created = client.post(
         "/orders", json={"items": [{"sku": "DESK-LAMP", "quantity": 1}]}
